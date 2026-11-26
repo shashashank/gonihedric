@@ -9,7 +9,16 @@
 int main(int argc, char **argv){
     InputParser input(argc, argv);
     if(input.cmdOptionExists("-h")){
-        // To do: write help
+        std::cout << "Usage: " << argv[0] << " [options]\n"
+        << "Options:\n"
+        << "  -L <int>       Lattice size\n"
+        << "  -k <double>    Coupling constant k\n"
+        << "  -B <double>    Initial beta\n"
+        << "  -I <double>    Beta increment\n"
+        << "  -t <int>       Number of trials (optional, default 100)\n"
+        << "  -s <uint64_t>  Random seed (optional)\n"
+        << "  -h             Show this help message\n";
+        return 0;
     }
 
     // std::cout << "no. of trials t = " << t << "\n";
@@ -45,6 +54,25 @@ int main(int argc, char **argv){
     }
     std::cout << "beta = " << beta << "\n";
 
+    double increment;
+    const std::string &incrementstring = input.getCmdOption("-I");
+    if (!incrementstring.empty()){
+        increment = std::stod(incrementstring);
+    }else{
+        std::cerr << "Error: increment not specified\n";
+        exit(0);
+    }
+    std::cout << "increment = " << increment << "\n";
+
+    double nBetas;
+    const std::string &nBetasstring = input.getCmdOption("-t");
+    if (!nBetasstring.empty()){
+        nBetas = std::stod(nBetasstring);
+    }else{
+        nBetas = 200;
+    }
+    std::cout << "nBetas = " << nBetas << "\n";
+
     // alt seed 328575958951598690
     static uint64_t seed1;
     const std::string &seedstring = input.getCmdOption("-s");
@@ -55,12 +83,21 @@ int main(int argc, char **argv){
     }
     // std::cout << "seed = " << seed << "\n";
 
-    std::ofstream data("dataL"+std::to_string(L)+"k"+std::to_string(k));
+    std::ofstream data("dataL"+std::to_string(L));//+"k"+std::to_string(k));
     data.setf(std::ios::fixed);
     data.precision(5);
 
-    omp_set_num_threads(10);
-    omp_set_dynamic(0);
+    const char* slurm_cpus = std::getenv("SLURM_CPUS_PER_TASK");
+
+    int nthreads;
+    if (slurm_cpus != nullptr) {
+        nthreads = std::atoi(slurm_cpus);
+        omp_set_num_threads(nthreads);
+    } else {
+        nthreads = omp_get_max_threads();
+    }
+    std::cout << "Using " << nthreads << " threads.\n";
+
     randutils::seed_seq_fe128 seeder{uint32_t(seed1),uint32_t(seed1 >> 32)};
     std::vector<std::uint32_t> thread_seeds(omp_get_max_threads());
     seeder.generate(thread_seeds.begin(), thread_seeds.end());
@@ -78,33 +115,50 @@ int main(int argc, char **argv){
 {
     mt19937Engine = &mt19937Engines[omp_get_thread_num()];
     lattice = new isingLattice(L, mt19937Engine);
+    lattice->initialise(0.0);
 }
-    double mAbsx, mSqrx, mAbsy, mSqry, mAbsz, mSqrz;
-    double e;
-    int pTrials = 100, lTrials = 1000;
+    // double e;
+    int pTrials = 1000, lTrials = 1000;
+    std::pair<double, double> mx[lTrials], my[lTrials], mz[lTrials];
 
-    for (int i = 0; i < 200; i++){
-        mAbsx = 0.0; mSqrx = 0.0; mAbsy = 0.0; mSqry = 0.0; mAbsz = 0.0; mSqrz = 0.0, e=0.0;
-#pragma omp parallel for schedule(dynamic) reduction(+:mAbsx, mSqrx, mAbsy, mSqry, mAbsz, mSqrz, e)
-        for (size_t p = 0; p < pTrials; p++){
+    for (int i = 0; i < nBetas; i++){
+        for (int j = 0; j < lTrials; j++){
+            mx[j] = std::make_pair(0.0, 0.0); my[j] = std::make_pair(0.0, 0.0); mz[j] = std::make_pair(0.0, 0.0);
+        }
+        // e = 0.0;
+#pragma omp parallel for schedule(dynamic)
+        for (int p = 0; p < pTrials; p++){
             std::pair<double, double> mFNx, mFNy, mFNz;
-            lattice->initialise(0.0);
+            
             // Equilibrate
-            for (size_t j = 0; j < 5000; j++)
-                lattice->metropolis3DimSweep(beta, k);
-            for (size_t j = 0; j < lTrials; j++){
-                lattice->metropolis3DimSweep(beta, k);
+            lattice->metropolis3DimSweeps(beta, k, 100*L*L*L);
+
+            // Measure fuki nuke magnetisation and energy
+            for (int j = 0; j < lTrials; j++){
+                lattice->metropolis3DimSweeps(beta, k, 100);
                 lattice->magFukiNukeX(mFNx.first, mFNx.second);
                 lattice->magFukiNukeY(mFNy.first, mFNy.second);
                 lattice->magFukiNukeZ(mFNz.first, mFNz.second);
-                mAbsx += mFNx.first; mAbsy += mFNy.first; mAbsz += mFNz.first;
-                mSqrx += mFNx.second; mSqry += mFNy.second; mSqrz += mFNz.second;
-                e += lattice->energy3D(k);
+# pragma omp critical
+{
+                mx[j].first += mFNx.first; mx[j].second += mFNx.second;
+                my[j].first += mFNy.first; my[j].second += mFNy.second;
+                mz[j].first += mFNz.first; mz[j].second += mFNz.second;
+}
             }
         }
-        data << beta << " " << mAbsx/(pTrials*lTrials) << " " << mSqrx/(pTrials*lTrials) << " " << mAbsy/(pTrials*lTrials) << " " 
-        << mSqry/(pTrials*lTrials) << " " << mAbsz/(pTrials*lTrials) << " " << mSqrz/(pTrials*lTrials) << " "<< e/(pTrials*lTrials) << "\n";
-        beta+=0.001;
+
+        // write to file
+        for (int j = 0; j < lTrials; j++){
+            data << beta << " " 
+            << mx[j].first/(pTrials) << " "
+            << mx[j].second/(pTrials) << " "
+            << my[j].first/(pTrials) << " "
+            << my[j].second/(pTrials) << " "
+            << mz[j].first/(pTrials) << " "
+            << mz[j].second/(pTrials) << "\n";
+        }
+        beta+=increment;
     }
 
 #pragma omp parallel

@@ -81,6 +81,7 @@ class isingLattice{
         void fixPlanesOfSites(int, int, int);
         void metropolis3DimSweep(double, double);
         void metro3DIsingSweep(double);
+        void metropolis3DimSweeps(double, double, int);
         void metro3DIsingTyp(double);
         void metropolis3DimSweepTyp(double, double);
         void metropolis3DimStep(double, double, int);
@@ -273,6 +274,17 @@ void isingLattice::metro3DIsingTyp(double beta){
 void isingLattice::metropolis3DimSweep(double beta, double k=0.0){
     double ide;
     for(int i=0; i<N; ++i){
+        int x = freeSites[lDist(*mt19937Engine)];
+        ide = -siteEnergy3D(x, k);
+        if (ide <=0 || rDist(*mt19937Engine) < exp(-2*beta*ide)){
+            lattice[x] = -lattice[x];
+        }
+    }
+}
+
+void isingLattice::metropolis3DimSweeps(double beta, double k=0.0, int sweeps=1){
+    double ide; int steps = N*sweeps;
+    for(int i=0; i<steps; ++i){
         int x = freeSites[lDist(*mt19937Engine)];
         ide = -siteEnergy3D(x, k);
         if (ide <=0 || rDist(*mt19937Engine) < exp(-2*beta*ide)){
