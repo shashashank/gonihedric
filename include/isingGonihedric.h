@@ -21,7 +21,7 @@ class isingLattice{
         int *lattice; // lattice
         int *nn, *nnn; // neighbours
         std::vector<int> freeSites;
-        std::uniform_int_distribution<> lDist;
+        std::uniform_int_distribution<> lDist, indexDist;
         std::uniform_real_distribution<> rDist;
         std::mt19937 *mt19937Engine;
         void genNeighbours(void){
@@ -53,6 +53,7 @@ class isingLattice{
     public:
         isingLattice(int l, std::mt19937 *rng): N(l*l*l), L(l), L2(l*l), mt19937Engine(rng){
             lDist = std::uniform_int_distribution<>(0, N-1);
+            indexDist = std::uniform_int_distribution<>(0, L-1);
             rDist = std::uniform_real_distribution<>(0.0, 1.0);
             lattice = new int[N];
             nn = new int[6*N];
@@ -96,7 +97,8 @@ class isingLattice{
         void writeConfig(std::ostream &data) const;
         void printConfig(std::ostream &data) const;
         void flipSeriesOfSites(int, int);
-        void flipPlanes(int, int, int);
+        void flipPlanes(int);
+        void flipPlanes();
         ~isingLattice() {
             delete[] lattice;
             delete[] nn;
@@ -354,12 +356,24 @@ void isingLattice::flipSeriesOfSites(int x, int d){
 
 }
 
-void isingLattice::flipPlanes(int i, int j, int k){
+void isingLattice::flipPlanes(int i){
+    i = mod(i,L);
     for (int x = 0; x < L; ++x){
         for (int y = 0; y < L; ++y){
-            lattice[i*L2 + x*L + y] *= (i!=-1) ? -1 : 1;
-            lattice[x*L2 + j*L + y] *= (j!=-1) ? -1 : 1;
-            lattice[x*L2 + y*L + k] *= (k!=-1) ? -1 : 1;
+            lattice[i*L2 + x*L + y] *= -1;
+        }
+    }
+}
+
+void isingLattice::flipPlanes(){
+    int i = indexDist(*mt19937Engine);
+    int j = indexDist(*mt19937Engine);
+    int k = indexDist(*mt19937Engine);
+    for (int x = 0; x < L; ++x){
+        for (int y = 0; y < L; ++y){
+            lattice[i*L2 + x*L + y] *= -1;
+            lattice[x*L2 + j*L + y] *= -1;
+            lattice[x*L2 + y*L + k] *= -1;
         }
     }
 }
