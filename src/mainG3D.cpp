@@ -58,7 +58,7 @@ int main(int argc, char **argv){
     int tau = L*L;
     lattice.initialise(0.0);
     
-    for (double T = tStart; T => tEnd; T -= tempDelta){
+    for (double T = tStart; T >= tEnd; T -= tempDelta){
         for (int i = 0; i < 10*tau*L; i++){
                 lattice.metropolis3DimSweep(1/T, k);
                 lattice.metropolis3DimSweepTyp(1/T, k);
