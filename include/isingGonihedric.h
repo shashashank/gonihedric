@@ -168,11 +168,27 @@ void isingLattice::printConfig(std::ostream &data) const{
     data.write("\n", 1);
 }
 
+// double isingLattice::energy3D(double k=0.0) const{
+//     double e = 0.0;
+//     for(int x=0; x< N; ++x)
+//         e += siteEnergy3D(x,k);
+//     return e/((double) 4 * N);
+// }
 double isingLattice::energy3D(double k=0.0) const{
     double e = 0.0;
-    for(int x=0; x< N; ++x)
-        e += siteEnergy3D(x,k);
-    return e/((double) 4 * N);
+    for(int x=0; x<N; ++x){
+        double pair = -2.0*k*(lattice[nn[6*x+0]] + lattice[nn[6*x+1]]
+                            + lattice[nn[6*x+2]] + lattice[nn[6*x+3]]
+                            + lattice[nn[6*x+4]] + lattice[nn[6*x+5]]);
+        pair += k/2.0*(lattice[nnn[12*x+0]]  + lattice[nnn[12*x+1]]
+                     + lattice[nnn[12*x+2]]  + lattice[nnn[12*x+3]]
+                     + lattice[nnn[12*x+4]]  + lattice[nnn[12*x+5]]
+                     + lattice[nnn[12*x+6]]  + lattice[nnn[12*x+7]]
+                     + lattice[nnn[12*x+8]]  + lattice[nnn[12*x+9]]
+                     + lattice[nnn[12*x+10]] + lattice[nnn[12*x+11]]);
+        e += siteEnergy3D(x,k) + pair*lattice[x];
+    }
+    return e/((double)4*N);
 }
 
 double isingLattice::magnetisation(void) const{

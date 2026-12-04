@@ -52,27 +52,25 @@ int main(int argc, char **argv){
     randutils::seed_seq_fe128 seeder{uint32_t(seed1),uint32_t(seed1 >> 32)};
     std::mt19937 mt19937Engine(seeder);
     isingLattice lattice(L, &mt19937Engine);
-    double tempDelta = 0.8/(114-1),
-    tStart = 2/(std::log(1+std::sqrt(2))) + 0.4, 
-    tEnd = 2/(std::log(1+std::sqrt(2))) - 0.4;
-    int tau = std::ceil(std::pow(L, 2));
-    double T = tStart;
+    double tempDelta = 1.0/100.0,
+    tStart = 0.3,//2/(std::log(1+std::sqrt(2))) + 0.4, 
+    tEnd = 0.7;//2/(std::log(1+std::sqrt(2))) - 0.4;
+    int tau = L*L;
     lattice.initialise(0.0);
-
-    while(T > tEnd){
-        for (int k = 0; k < 15*tau; k++){
-                lattice.metropolis3DimSweep(1/T);
-                lattice.metropolis3DimSweepTyp(1/T);
+    
+    for (double T = tStart; T => tEnd; T -= tempDelta){
+        for (int i = 0; i < 10*tau*L; i++){
+                lattice.metropolis3DimSweep(1/T, k);
+                lattice.metropolis3DimSweepTyp(1/T, k);
         }
-        for (size_t j = 0; j < 1500; j++){
-            for (int k = 0; k < tau; k++){
-                lattice.metropolis3DimSweep(1/T);
-                lattice.metropolis3DimSweepTyp(1/T);
+        for (size_t j = 0; j < 1000; j++){
+            for (int i = 0; i < tau; i++){
+                lattice.flipPlanes();
+                lattice.metropolis3DimSweep(1/T, k);
+                lattice.metropolis3DimSweepTyp(1/T, k);
             }
             lattice.writeConfig(data);
-            data << T << "\n";
+            temps << T << "\n";
         }
-        T -= tempDelta;
     }
-    return 0;
 }
